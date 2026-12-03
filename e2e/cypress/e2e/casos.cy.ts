@@ -238,4 +238,15 @@ describe('Casos de prueba - Grocy', () => {
 		cy.location('pathname').should('eq', '/shoppinglocations')
 		cy.contains('#shoppinglocations-table tbody tr', 'Mercadona').should('exist')
 	})
+
+	// ----------------------------------------- Casos de prueba 76 - 100
+
+	it('CU16 - Caso 76 - Crear entidad personalizada', () => {
+		// Arrange
+		cy.visit('/userentities')
+
+		//Act
+		
+	})
+
 })
