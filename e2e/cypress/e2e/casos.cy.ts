@@ -238,4 +238,8 @@ describe('Casos de prueba - Grocy', () => {
 		cy.location('pathname').should('eq', '/shoppinglocations')
 		cy.contains('#shoppinglocations-table tbody tr', 'Mercadona').should('exist')
 	})
+
+
+
+	
 })
