@@ -85,13 +85,6 @@ function seleccionarSugerencia(nombre: string) {
   cy.get('#qu_id option:selected').should('contain.text', 'Pack')
 }
 
-function seleccionarProducto(nombre: string) {
-  cy.get('#product_id_text_input').clear(centrado).type(nombre + '{enter}', centrado)
-  cy.get('#product_id option:selected').should(($opcion) => {
-    expect($opcion.text().trim()).to.eq(nombre)
-  })
-  cy.get('#qu_id option:selected').should('contain.text', 'Pack')
-}
 
 function escribirCantidad(valor: number) {
   cy.get('#display_amount').should('be.visible').and('be.enabled')
@@ -111,7 +104,9 @@ function productoDesconocido(nombre: string) {
 
 function llenarCompra(cantidad: number, fecha: string, precio?: number) {
   cy.visit('/purchase')
-  seleccionarProducto('Papa')
+  seleccionarSugerencia('Papa')
+  // Grocy programa este foco después de rellenar los valores del producto.
+  cy.focused().should('have.id', 'display_amount')
   cy.get('#location_id option:selected').then(($opcion) => {
     if ($opcion.text().trim() !== 'Fridge') {
       cy.get('#location_id_text_input').clear(centrado).type('Fridge{enter}', centrado)
@@ -134,8 +129,23 @@ function compraValida(cantidad: number, fecha: string, precio?: number) {
   prepararProducto('Papa').then((id) => {
     stock(id).then((inicial) => {
       llenarCompra(cantidad, fecha, precio)
-      cy.intercept('POST', '**/api/stock/products/' + id + '/add').as('compra')
+      cy.get('#display_amount').blur()
+      cy.get('#product_id').should('have.value', String(id))
+      cy.get('#amount').should(($campo) => {
+        expect(Number($campo.val()), 'cantidad interna de compra').to.eq(cantidad)
+      })
+      cy.get('#best_before_date input').should('have.value', fecha)
+      if (precio === undefined) cy.get('#price').should('have.value', '')
+      cy.get('.combobox-menu-visible').should('not.exist')
+      cy.get('#purchase-form').should(($form) => {
+        const invalidos = $form.find('input:invalid, select:invalid, textarea:invalid')
+          .toArray().map((campo) => campo.id || campo.getAttribute('name'))
+        expect(invalidos, 'campos inválidos antes de Guardar').to.deep.eq([])
+      })
+      cy.intercept({ method: 'GET', pathname: '/api/stock/products/' + id }).as('detalleAlGuardar')
+      cy.intercept({ method: 'POST', pathname: '/api/stock/products/' + id + '/add' }).as('compra')
       cy.get('#save-purchase-button').click(centrado)
+      cy.wait('@detalleAlGuardar').its('response.statusCode').should('eq', 200)
       cy.wait('@compra').then(({ request, response }) => {
         expect(response?.statusCode).to.be.within(200, 299)
         expect(Number(request.body.amount)).to.eq(cantidad)
@@ -454,3 +464,4 @@ describe('Grocy - Paulo - CP26 a CP37 y CP39 a CP41', {
     })
   })
 })
+
