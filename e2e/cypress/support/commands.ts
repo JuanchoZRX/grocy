@@ -3,6 +3,13 @@ declare namespace Cypress {
 		login(): Chainable<void>
 		sembrarDatos(): Chainable<void>
 		limpiarDatos(): Chainable<void>
+
+		crearEntidadNota(): Chainable<void>
+        abrirEntidadNota(): Chainable<void>
+		eliminarEntidadNota(): Chainable<void>
+        crearStockTomate(cantidad?: number): Chainable<void>
+		llenarNumero(selector: string, valor: string): Chainable<void>
+		abrirInventario(): Chainable<void>
 	}
 }
 
@@ -69,3 +76,61 @@ Cypress.Commands.add('sembrarDatos', () => {
 		}
 	})
 })
+
+// Para crear el stock de 20 tomates, se usa en muchas pruebas (76-100).
+Cypress.Commands.add('crearStockTomate', (cantidad = 20) => {
+    cy.request('GET', '/api/objects/products').then(({ body }) => {
+        const tomate = (body as Array<{ id: number; name: string }>).find(x => x.name === 'Tomate');
+        if (!tomate) {throw new Error('No existe el producto Tomate');}
+        cy.request('POST', `/api/stock/products/${tomate.id}/add`, {
+            amount: cantidad,
+            best_before_date: '2027-01-29'
+        });
+    });
+});
+
+Cypress.Commands.add('abrirEntidadNota', () => {
+    cy.visit('/userentities');
+    cy.contains('#userentities-table tbody tr', 'Nota')
+        .find('a[href*="/userentity/"]').first().invoke('attr', 'href')
+        .then(href => {
+            cy.visit(href!.replace('?embedded', ''));
+        });
+});
+
+Cypress.Commands.add('eliminarEntidadNota', () => {
+    return cy.then(async () => {
+        const registros = await api('userentities') as Array<{
+            id: number;
+            name: string;
+        }>;
+        const nota = registros.find(x => x.name === 'Nota');
+        if (nota) {await api(`userentities/${nota.id}`, 'DELETE');}
+    });
+});
+
+Cypress.Commands.add('crearEntidadNota', () => {
+    return cy.then(async () => {
+        // Consultamos si la entidad Nota ya existe.
+        const registros = await api('userentities') as Registro[];
+        const actual = registros.find(x => x.name === 'Nota');
+        // Eliminamos la entidad Nota si ya existía.
+        if (actual) {await api(`userentities/${actual.id}`, 'DELETE');}
+        // Creamos la entidad Nota.
+        await api('userentities', 'POST', {
+            name: 'Nota',
+            caption: 'Indicaciones particulares',
+            description: 'Entidad para hacer anotaciones'
+        });
+    });
+});
+
+Cypress.Commands.add('llenarNumero', (selector, valor) => {
+    cy.get(selector).should('be.visible').and('be.enabled').click().type('{selectall}{backspace}' + valor);
+});
+
+Cypress.Commands.add('abrirInventario', () => {
+    cy.visit('/inventory');
+    cy.get('#product_id_text_input').type('Tomate');
+	cy.get('a.dropdown-item:visible').first().click();
+});

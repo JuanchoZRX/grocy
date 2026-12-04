@@ -1,3 +1,5 @@
+type Registro = { id: number; name: string };
+
 function abrirProducto(nombre: string) {
 	cy.visit('/products')
 	cy.get('#products-table tbody')
@@ -20,6 +22,10 @@ function seleccionarPrimeraOpcion(selector: string) {
 
 function guardarProducto(destino: 'continue' | 'return' = 'return') {
 	cy.get(`.save-product-button[data-location="${destino}"]`).click()
+}
+
+function formularioModal() {
+    return cy.get('.bootbox-body iframe').its('0.contentDocument.body').should('not.be.empty').then(cy.wrap);
 }
 
 describe('Casos de prueba - Grocy', () => {
@@ -243,10 +249,202 @@ describe('Casos de prueba - Grocy', () => {
 
 	it('CU16 - Caso 76 - Crear entidad personalizada', () => {
 		// Arrange
-		cy.visit('/userentities')
+		cy.contains('a', 'Administrar datos maestros').click();
+		cy.contains('a', 'Entidades personalizadas').click();
+		cy.contains('a', 'Añadir').click();
+		// Act
+		formularioModal().find('#name').should('be.enabled').click().type('Nota');
+		formularioModal().find('#caption').should('be.enabled').click().type('Indicaciones particulares');
+		formularioModal().find('#description').should('be.enabled').click().type('Entidad para hacer anotaciones');
+		formularioModal().find('#save-userentity-button').click();
+		// Assert
+		// Esperar a que termine la petición de creación.
+		cy.visit('/userentities');
+		cy.contains('#userentities-table tbody tr', 'Nota').should('exist');
+		cy.eliminarEntidadNota();
+	});
 
-		//Act
-		
-	})
+	it('CU17 - Caso 77 - No permite entidad sin campos obligatorios', () => {
+		// Arrange
+		cy.contains('a', 'Administrar datos maestros').click();
+		cy.contains('a', 'Entidades personalizadas').click();
+		cy.contains('a', 'Añadir').click();
+		// Act
+		formularioModal().find('#description').click().type('Cantidad de ahorros para compras');
+		formularioModal().find('#save-userentity-button').click();
+		// Assert
+		formularioModal().contains('Es necesario y sólo puede contener letras y números').should('be.visible');
+		formularioModal().contains('Es necesaria una leyenda').should('be.visible');
+	});
 
+	it('CU18 - Caso 78 - Modifica entidad Nota', () => {
+		// Arrange
+		cy.crearEntidadNota();
+		cy.abrirEntidadNota();
+		// Act
+		cy.get('#caption').clear().type('Recordatorios e indicaciones particulares');
+		cy.get('#description').clear().type('Entidad para hacer recordatorios y anotaciones');
+		cy.get('#save-userentity-button').click();
+		// Assert
+		cy.visit('/userentities');
+		cy.contains('#userentities-table tbody tr', 'Nota').should('contain.text', 'Recordatorios');
+	});
+
+	it('CU19 - Caso 79 - Rechaza leyenda vacía al editar', () => {
+		// Arrange
+		cy.crearEntidadNota();
+		cy.abrirEntidadNota();
+		// Act
+		cy.get('#caption').clear();
+		cy.get('#save-userentity-button').click();
+		// Assert
+		cy.contains('Es necesaria una leyenda').should('be.visible');
+	});
+
+	it('CU20 - Caso 80 - Traslada una unidad de Tomate', () => {
+		// Arrange
+		cy.crearStockTomate();
+		cy.visit('/transfer');
+		// Act
+		cy.get('#product_id_text_input').type('Tomate');
+		cy.get('a.dropdown-item:visible').first().click();
+		cy.llenarNumero('#display_amount', '1');
+		cy.get('#location_id_to').select('Cocina');
+		cy.get('#save-transfer-button').click();
+		// Assert
+		cy.get('.toast-success').should('contain.text', 'Tomate');
+	});
+
+	it('CU21 - Caso 81 - Rechaza traslado incompleto', () => {
+		// Arrange
+		cy.crearStockTomate();
+		cy.visit('/transfer');
+		// Act
+		cy.get('#product_id_text_input').type('Tomate');
+		cy.get('a.dropdown-item:visible').first().click();
+		cy.get('#location_id_from').select('');
+		cy.get('#save-transfer-button').click();
+		// Assert
+		cy.contains('.invalid-feedback', 'Es necesaria una ubicación').should('be.visible');
+		cy.contains('.invalid-feedback', 'Esto tiene que estar entre').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU22 - Caso 82 - Rechaza traslado superior al inventario', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.visit('/transfer');
+		// Act
+		cy.get('#product_id_text_input').type('Tomate');
+		cy.get('a.dropdown-item:visible').first().click();
+		cy.llenarNumero('#display_amount', '21');
+		cy.get('#location_id_to').select('Cocina');
+		cy.get('#save-transfer-button').click();
+		// Assert
+		cy.contains('Esto tiene que estar entre').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU23 - Caso 83 - Rechaza traslado negativo', () => {
+		// Arrange
+		cy.crearStockTomate();
+		cy.visit('/transfer');
+		// Act
+		cy.get('#product_id_text_input').type('Tomate');
+		cy.get('a.dropdown-item:visible').first().click();
+		cy.llenarNumero('#display_amount', '-1');
+		cy.get('#location_id_to').select('Cocina');
+		cy.get('#save-transfer-button').click();
+		// Assert
+		cy.contains('Esto tiene que estar entre').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU24 - Caso 84 - Rechaza más de cuatro decimales en traslado', () => {
+		// Arrange
+		cy.crearStockTomate();
+		cy.visit('/transfer');
+		// Act
+		cy.get('#product_id_text_input').type('Tomate');
+		cy.get('a.dropdown-item:visible').first().click();
+		cy.llenarNumero('#display_amount', '0.00009');
+		cy.get('#location_id_to').select('Cocina');
+		cy.get('#save-transfer-button').click();
+		// Assert
+		cy.contains('Esto tiene que estar entre').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU25 - Caso 85 - Reduce inventario de Tomate a 19', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.abrirInventario();
+		// Act
+		cy.wait(1500); // Estaba dando problemas por hacerlo tan rápido
+		cy.llenarNumero('#display_amount', '19');
+		cy.get('#save-inventory-button').click();
+		// Assert
+		cy.get('.toast-success').should('contain.text', 'Tomate');
+	});
+
+	it('CU26 - Caso 86 - Rechaza inventario negativo', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.abrirInventario();
+		// Act
+		cy.llenarNumero('#display_amount', '-1');
+		cy.get('#save-inventory-button').click();
+		// Assert
+		cy.contains('Esto no puede ser menor que 0 ni igual a 20').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU27 - Caso 87 - Rechaza inventario sin cambio de cantidad', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.abrirInventario();
+		// Act
+		cy.llenarNumero('#display_amount', '20');
+		cy.get('#save-inventory-button').click();
+		// Assert
+		cy.contains('Esto no puede ser menor que 0 ').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU28 - Caso 88 - Rechaza precio negativo de inventario', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.abrirInventario();
+		// Act
+		cy.llenarNumero('#display_amount', '18');
+		cy.llenarNumero('#price', '-4');
+		cy.get('#save-inventory-button').click();
+		// Assert
+		cy.contains('Esto no puede ser menor que 0 y tiene que ser un número válido con un máximo de 2 cifras decimales').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU29 - Caso 89 - Rechaza precio con más de dos decimales', () => {
+		// Arrange
+		cy.crearStockTomate(20);
+		cy.abrirInventario();
+		// Act
+		cy.llenarNumero('#display_amount', '18');
+		cy.llenarNumero('#price', '4.9999');
+		cy.get('#save-inventory-button').click();
+		// Assert
+		cy.contains('Esto no puede ser menor que 0 y tiene que ser un número válido con un máximo de 2 cifras decimales').should('be.visible');
+		cy.get('.toast-success').should('not.exist');
+	});
+
+	it('CU30 - Caso 94 - Rechaza tarea sin campos obligatorios', () => {
+		// Arrange
+		cy.visit('/chore/new');
+		// Act
+		cy.get('#description').type('Limpieza a todas las zonas de la casa con la escoba');
+		cy.get('#period_interval').clear();
+		cy.get('#save-chore-button').click();
+		// Assert
+		cy.contains('Es necesario un nombre').should('be.visible');
+	});
 })
