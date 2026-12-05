@@ -403,8 +403,11 @@ describe('Casos de prueba - Grocy', () => {
 		// Arrange
 		cy.crearStockTomate(20);
 		cy.abrirInventario();
+		// Esperar a que el detalle del producto cargue las existencias actuales.
+		cy.get('#display_amount').should(($campo) => {
+			expect(Number($campo.attr('data-stock-amount'))).to.eq(20)
+		});
 		// Act
-		cy.wait(1500); // Estaba dando problemas por hacerlo tan rápido
 		cy.llenarNumero('#display_amount', '19');
 		cy.get('#save-inventory-button').click();
 		// Assert
@@ -777,15 +780,14 @@ describe('Casos de prueba - Grocy', () => {
 		cy.location('pathname').should('eq', '/recipe/new');
 		cy.get('@guardarRegistro.all').should('have.length', 0);
 	});
+});
 
 describe('Casos de prueba - Grocy - Paulo', () => {
-    beforeEach(() => {
-        cy.login()
-        cy.limpiarDatos()
-    })
+	beforeEach(() => {
+		cy.login()
+		cy.limpiarDatos()
+	})
 
- 
-})
 	it('CU46 - Caso 26 - Compra 1 Pack de Papa sin precio', () => {
 		// Arrange
 		cy.prepararPapa().as('papa', { type: 'static' })
