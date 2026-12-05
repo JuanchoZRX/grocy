@@ -40,7 +40,7 @@ Cypress.Commands.add('login', () => {
 Cypress.Commands.add('limpiarDatos', () => {
 	cy.visit('/')
 
-	return cy.then(async () => {
+	return cy.then({ timeout: 20000 },async () => {
 		for (const entidad of ['products', 'quantity_units', 'locations', 'shopping_locations', 'tasks']) {
 			for (const objeto of (await api(entidad)) as Array<{ id: number }>) {
 				await api(`${entidad}/${objeto.id}`, 'DELETE')
@@ -50,9 +50,9 @@ Cypress.Commands.add('limpiarDatos', () => {
 })
 
 Cypress.Commands.add('sembrarDatos', () => {
-	return cy.then(async () => {
+	return cy.then({ timeout: 20000 },async () => {
 		for (const [entidad, nombres] of Object.entries({
-			locations: ['Refrigeradora', 'Cocina'],
+			locations: ['Fridge', 'Cocina'],
 			quantity_units: ['Pack', 'Piece'],
 			shopping_locations: ['Automercado', 'pricesmart', 'Pali'],
 			tasks: ['Barrer']
@@ -63,7 +63,7 @@ Cypress.Commands.add('sembrarDatos', () => {
 		const [ubicaciones, unidades] = (await Promise.all([api('locations'), api('quantity_units')])) as Array<
 			Array<{ id: number; name: string }>
 		>
-		const ubicacion = ubicaciones.find((fila) => fila.name === 'Refrigeradora')!.id
+		const ubicacion = ubicaciones.find((fila) => fila.name === 'Fridge')!.id
 		const unidad = unidades.find((fila) => fila.name === 'Pack')!.id
 
 		for (const nombre of ['Tomate', 'harina', 'Pollo', 'Helado', 'Miel']) {
@@ -164,16 +164,22 @@ declare namespace Cypress {
 }
 
 Cypress.Commands.add('prepararPapa', () => {
-	return cy.then(async () => {
-		const lugar = await api('locations', 'POST', { name: 'Fridge' })
-		const unidad = await api('quantity_units', 'POST', { name: 'Pack', name_plural: 'Packs' })
-		const papa = await api('products', 'POST', {
-			name: 'Papa', location_id: lugar.created_object_id,
-			qu_id_stock: unidad.created_object_id, qu_id_purchase: unidad.created_object_id
-		})
-		return Number(papa.created_object_id)
-	})
-})
+    return cy.then(async () => {
+        const ubicaciones = await api('locations') as Registro[];
+        const unidades = await api('quantity_units') as Registro[];
+        const lugar = ubicaciones.find(x => x.name === 'Fridge');
+        const unidad = unidades.find(x => x.name === 'Pack');
+        if (!lugar || !unidad) {throw new Error('Faltan los datos iniciales de Grocy');}
+
+        const papa = await api('products', 'POST', {
+            name: 'Papa',
+            location_id: lugar.id,
+            qu_id_stock: unidad.id,
+            qu_id_purchase: unidad.id
+        });
+        return Number(papa.created_object_id);
+    });
+});
 
 Cypress.Commands.add('seleccionarProductoLista', (nombre) => {
 	cy.get('#product_id_text_input').clear({ scrollBehavior: 'center' })
@@ -195,26 +201,27 @@ Cypress.Commands.add('escribirCantidadGrocy', (valor) => {
 })
 
 Cypress.Commands.add('llenarCompraPapa', (cantidad, fecha, precio) => {
-	cy.seleccionarProductoLista('Papa')
-	// Grocy programa este foco después de rellenar los valores del producto.
-	cy.focused().should('have.id', 'display_amount')
-	cy.get('#location_id option:selected').then(($opcion) => {
-		if ($opcion.text().trim() !== 'Fridge') {
-			cy.get('#location_id_text_input').clear({ scrollBehavior: 'center' }).type('Fridge{enter}', { scrollBehavior: 'center' })
-		}
-	})
-	cy.get('#location_id option:selected').should('contain.text', 'Fridge')
-	cy.get('#best_before_date input').clear({ scrollBehavior: 'center' })
-	cy.get('#best_before_date input').type(fecha, { scrollBehavior: 'center' })
-	cy.get('#price').focus()
-	cy.get('#best_before_date input').should('have.value', fecha)
-	cy.get('#price').clear({ scrollBehavior: 'center' })
-	if (precio !== undefined) {
-		cy.get('#price-type-unit-price').check({ force: true })
-		cy.get('#price').type(precio.toFixed(2), { scrollBehavior: 'center' })
-	}
-	cy.escribirCantidadGrocy(cantidad)
-})
+    cy.seleccionarProductoLista('Papa');
+    cy.focused().should('have.id', 'display_amount');
+    cy.get('#location_id option:selected').then(($opcion) => {
+        if ($opcion.text().trim() !== 'Fridge') {
+            cy.get('#location_id_text_input').clear().type('Fridge');
+            cy.contains('.dropdown-menu:visible .dropdown-item', 'Fridge').click();
+        }
+    });
+    cy.get('#location_id option:selected').should('contain.text', 'Fridge');
+    cy.get('#best_before_date input').clear();
+    cy.get('#best_before_date input').type(fecha);
+    cy.get('#price').focus();
+    cy.get('#best_before_date input').should('have.value', fecha);
+    cy.get('#price').clear();
+
+    if (precio !== undefined) {
+        cy.get('#price-type-unit-price').check({ force: true });
+        cy.get('#price').type(precio.toFixed(2));
+    }
+    cy.escribirCantidadGrocy(cantidad);
+});
 
 Cypress.Commands.add('guardarCompraValida', (cantidad, fecha) => {
 	cy.get('#display_amount').blur()

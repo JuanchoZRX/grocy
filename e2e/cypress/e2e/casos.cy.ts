@@ -35,7 +35,7 @@ function abrirConsumoTomate() {
 	cy.visit('/consume');
 	cy.get('#product_id_text_input').type('Tomate');
 	cy.get('a.dropdown-item:visible').first().click();
-	cy.contains('#location_id option', 'Refrigeradora').then(($ubicacion) => {
+	cy.contains('#location_id option', 'Fridge').then(($ubicacion) => {
 		cy.get('#location_id').select($ubicacion.val() as string);
 	});
 	cy.get('#display_amount').should(($cantidad) => {
@@ -276,6 +276,7 @@ describe('Casos de prueba - Grocy', () => {
 		cy.contains('a', 'Entidades personalizadas').click();
 		cy.contains('a', 'Añadir').click();
 		// Act
+		cy.wait(1500); // Esperar a que se abra el modal
 		formularioModal().find('#name').should('be.enabled').click().type('Nota');
 		formularioModal().find('#caption').should('be.enabled').click().type('Indicaciones particulares');
 		formularioModal().find('#description').should('be.enabled').click().type('Entidad para hacer anotaciones');
