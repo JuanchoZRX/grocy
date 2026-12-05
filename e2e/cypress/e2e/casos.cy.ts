@@ -776,4 +776,232 @@ describe('Casos de prueba - Grocy', () => {
 		cy.location('pathname').should('eq', '/recipe/new');
 		cy.get('@guardarRegistro.all').should('have.length', 0);
 	});
+
+describe('Casos de prueba - Grocy - Paulo', () => {
+    beforeEach(() => {
+        cy.login()
+        cy.limpiarDatos()
+    })
+
+ 
+})
+	it('CU46 - Caso 26 - Compra 1 Pack de Papa sin precio', () => {
+		// Arrange
+		cy.prepararPapa().as('papa', { type: 'static' })
+		cy.visit('/purchase')
+
+		// Act
+		cy.llenarCompraPapa(1, '2027-02-11')
+		cy.get('#price').should('have.value', '')
+		cy.guardarCompraValida(1, '2027-02-11')
+
+		// Assert
+		cy.comprobarCompraPapa(1, '2027-02-11')
+		cy.comprobarStockPapa(1)
+	})
+
+	it('CU47 - Caso 27 - Rechaza comprar Avion inexistente', () => {
+		// Arrange
+		cy.visit('/purchase')
+
+		// Act
+		cy.intentarProductoDesconocido('Avion')
+
+		// Assert
+		cy.comprobarProductoDesconocido('Avion')
+	})
+
+	it('CU48 - Caso 28 - Compra 3 Packs de Papa con precio 100', () => {
+		// Arrange
+		cy.prepararPapa().as('papa', { type: 'static' })
+		cy.visit('/purchase')
+
+		// Act
+		cy.llenarCompraPapa(3, '2027-02-11', 100)
+		cy.guardarCompraValida(3, '2027-02-11')
+
+		// Assert
+		cy.comprobarCompraPapa(3, '2027-02-11', 100)
+		cy.comprobarStockPapa(3)
+	})
+
+	it('CU49 - Caso 29 - Rechaza comprar una cantidad negativa', () => {
+		// Arrange
+		cy.prepararPapa().as('papa', { type: 'static' })
+		cy.visit('/purchase')
+
+		// Act
+		cy.llenarCompraPapa(-2, '2027-02-11', 100)
+		cy.get('#save-purchase-button').click()
+
+		// Assert
+		cy.get('#group-display_amount .invalid-feedback').should('be.visible')
+			.and('contain.text', '4 cifras decimales')
+			.invoke('text').should('match', /menor que 0[.,]0001\b/i)
+		cy.comprobarStockPapa(0)
+	})
+
+	it('CU50 - Caso 30 - Compra 1 Pack de Papa con precio 100', () => {
+		// Arrange
+		cy.prepararPapa().as('papa', { type: 'static' })
+		cy.visit('/purchase')
+
+		// Act
+		cy.llenarCompraPapa(1, '2026-02-11', 100)
+		cy.guardarCompraValida(1, '2026-02-11')
+
+		// Assert
+		cy.comprobarCompraPapa(1, '2026-02-11', 100)
+		cy.comprobarStockPapa(1)
+	})
+
+	it('CU51 - Caso 31 - Advierte sobre la fecha anterior y rechaza el precio negativo', () => {
+		// Arrange
+		cy.prepararPapa().as('papa', { type: 'static' })
+		cy.visit('/purchase')
+
+		// Act
+		cy.llenarCompraPapa(1, '2026-02-11', -100)
+		cy.get('#save-purchase-button').click()
+
+		// Assert
+		cy.get('#datetimepicker-earlier-than-info').should('be.visible')
+		cy.get('#group-price .invalid-feedback').should('be.visible')
+			.and('contain.text', 'menor que 0').and('contain.text', '2 cifras decimales')
+		cy.comprobarStockPapa(0)
+	})
+
+	it('CU52 - Caso 32 - Crea la ubicación Refrigeradora', () => {
+		// Arrange
+		cy.visit('/location/new')
+
+		// Act
+		cy.guardarUbicacionPrueba('Refrigeradora', 'Es un refrigerador común y corriente')
+
+		// Assert
+		cy.location('pathname').should('eq', '/locations')
+		cy.contains('#locations-table tbody tr', 'Refrigeradora').should('contain.text', 'Es un refrigerador común y corriente')
+		cy.contarUbicacion('Refrigeradora', 1)
+	})
+
+	it('CU53 - Caso 33 - Rechaza una ubicación duplicada', () => {
+		// Arrange
+		cy.crearUbicacionPrueba('Refrigeradora')
+		cy.visit('/location/new')
+
+		// Act
+		cy.guardarUbicacionPrueba('Refrigeradora', 'Es un refrigerador común y corriente')
+
+		// Assert
+		cy.contains('.toast-error', 'Error al guardar, probablemente este artículo ya existe').should('be.visible')
+		cy.contarUbicacion('Refrigeradora', 1)
+	})
+
+	it('CU54 - Caso 34 - Renombra Refrigeradora a Congelador', () => {
+		// Arrange
+		cy.crearUbicacionPrueba('Refrigeradora')
+		cy.editarUbicacionPrueba('Refrigeradora')
+
+		// Act
+		cy.guardarUbicacionPrueba('Congelador', 'Es un congelador común y corriente')
+
+		// Assert
+		cy.location('pathname').should('eq', '/locations')
+		cy.contains('#locations-table tbody tr', 'Congelador').should('contain.text', 'Es un congelador común y corriente')
+		cy.contarUbicacion('Refrigeradora', 0)
+		cy.contarUbicacion('Congelador', 1)
+	})
+
+	it('CU55 - Caso 35 - Rechaza renombrar una ubicación con un nombre ocupado', () => {
+		// Arrange
+		cy.crearUbicacionPrueba('Refrigeradora')
+		cy.crearUbicacionPrueba('Congelador')
+		cy.editarUbicacionPrueba('Refrigeradora')
+
+		// Act
+		cy.guardarUbicacionPrueba('Congelador', 'Es un congelador común y corriente')
+
+		// Assert
+		cy.contains('.toast-error', 'Error al guardar, probablemente este artículo ya existe').should('be.visible')
+		cy.contarUbicacion('Refrigeradora', 1)
+		cy.contarUbicacion('Congelador', 1)
+	})
+
+	it('CU56 - Caso 36 - Agrega 1 Pack de Papa a la lista', () => {
+		// Arrange
+		cy.prepararPapa()
+		cy.abrirAltaArticulo()
+		cy.intercept('POST', '**/api/objects/shopping_list').as('guardarArticulo')
+
+		// Act
+		cy.seleccionarProductoLista('Papa')
+		cy.get('#display_amount').should('have.value', '1')
+		cy.get('#note').should('have.value', '')
+		cy.get('#save-shoppinglist-button').click()
+
+		// Assert
+		cy.wait('@guardarArticulo').its('response.statusCode').should('be.within', 200, 299)
+		cy.location('pathname').should('eq', '/shoppinglist')
+		cy.contains('#shoppinglist-table tr', /\bPapa\b/).within(() => {
+			cy.contains('td', 'Pack').find('.locale-number-quantity-amount').should('have.text', '1')
+		})
+	})
+
+	it('CU57 - Caso 37 - Rechaza agregar Sandia inexistente a la lista', () => {
+		// Arrange
+		cy.estadoListaCompra().as('listaInicial', { type: 'static' })
+		cy.abrirAltaArticulo()
+
+		// Act
+		cy.intentarProductoDesconocido('Sandia')
+
+		// Assert
+		cy.comprobarProductoDesconocido('Sandia')
+		cy.get<number[]>('@listaInicial').then((antes) => {
+			cy.estadoListaCompra().should('deep.equal', antes)
+		})
+	})
+
+	it('CU58 - Caso 39 - Rechaza editar una entrada de Papa con cantidad -1', () => {
+		// Arrange
+		cy.prepararEdicionPapa()
+
+		// Act
+		cy.escribirCantidadGrocy(-1)
+		cy.get('#save-shoppinglist-button').click()
+
+		// Assert
+		cy.get('#group-display_amount .invalid-feedback').should('be.visible').and('contain.text', 'menor que')
+		cy.comprobarEntradaPapaOriginal()
+	})
+
+	it('CU59 - Caso 40 - Crea el campo personalizado Prueba', () => {
+		// Arrange
+		cy.prepararCampoPrueba(false)
+		cy.visit('/userfield/new')
+
+		// Act
+		cy.llenarCampoPrueba()
+		cy.get('#save-userfield-button').click()
+
+		// Assert
+		cy.location('pathname').should('eq', '/userfields')
+		cy.contains('#userfields-table td', /^\s*Prueba\s*$/).closest('tr')
+			.should('contain.text', 'products').and('contain.text', 'Esto es una leyenda')
+			.within(() => { cy.contains('td', /^\s*1\s*$/).should('exist') })
+	})
+
+	it('CU60 - Caso 41 - Rechaza duplicar el campo personalizado Prueba', () => {
+		// Arrange
+		cy.prepararCampoPrueba(true)
+		cy.visit('/userfield/new')
+
+		// Act
+		cy.llenarCampoPrueba()
+		cy.get('#save-userfield-button').click()
+
+		// Assert
+		cy.contains('.toast-error', 'Error al guardar, probablemente este artículo ya existe').should('be.visible')
+		cy.contarCamposPrueba().should('eq', 1)
+	})
 })
